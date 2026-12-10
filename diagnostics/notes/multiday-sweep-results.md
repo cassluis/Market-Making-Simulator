@@ -3,10 +3,10 @@
 **Question.** The original backtest looked profitable on one session. Across all 21 test sessions of Jan–Feb 2025, does any fair value have an edge, before or after the fixes?
 
 **Method.**
-- `as_diag.py` ran every (calibration day, test day) pair in `as.py`'s date list, then `multiday.py` pooled the results.
+- `backtest_replica.py` ran every (calibration day, test day) pair in `backtest.py`'s date list, then `pool_multiday_results.py` pooled the results.
 - Two configs are compared: `base` (the pre-fix code) and `all` (every fix).
 - Daily PnL is tested across days. Per-fill markouts are pooled over all fills, with standard errors clustered by day.
-- Outputs: `diag_out/multiday_summary.csv`, `multiday_markouts.csv`, `multiday_carry_post.csv`, `multiday_daily.csv` and `daily_pnl_all.png`.
+- Outputs: `output/multiday_summary.csv`, `multiday_markouts.csv`, `multiday_carry_post.csv`, `multiday_daily.csv` and `daily_pnl_all.png`.
 
 ## Daily PnL (index points per day, t over 21 days)
 

@@ -1,6 +1,6 @@
 """Characterise the residual top-of-book mismatches for one session.
 
-recon_check.py answers "how accurate is the reconstruction". This answers "what
+validate_book_reconstruction.py answers "how accurate is the reconstruction". This answers "what
 kind of wrong is the remainder" -- specifically whether the mismatching packets
 are transient (the very next packet agrees again, so the book self-heals and
 never drifts) or persistent (real book corruption that accumulates).
@@ -8,7 +8,7 @@ never drifts) or persistent (real book corruption that accumulates).
 Also cross-tabulates mismatching packets against the actions they contain, since
 OrderBook.handle() only *logs* T/F records rather than reducing resting size.
 
-Usage:  python recon_diagnose.py 20250106
+Usage:  python diagnose_reconstruction_mismatches.py 20250106
 """
 
 import sys
@@ -20,10 +20,10 @@ import numpy as np
 import databento as db
 
 sys.path.insert(0, r'F:/market_making')
-from recon_check import (Buf, dedupe_last, top, load_mbp1, day_of,
+from validate_book_reconstruction import (Buf, dedupe_last, top, load_mbp1, day_of,
                          INSTRUMENT_ID, MBO_DIR, MBP1_DIR, LEGACY_MBP1_DIR,
                          UNDEF_PRICE)
-from mm_sim import OrderBook
+from early_market_maker_sim import OrderBook
 
 
 def replay_with_actions(path):

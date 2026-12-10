@@ -6,7 +6,7 @@
 
 ## Method
 
-- **Base setup:** `as_diag.py --inv`, pooled with `inv_multiday.py`, over the 21 sessions of 2025. Every variant uses config `all`, the mid and weighted-mid fair values, and caps 100 and 500.
+- **Base setup:** `backtest_replica.py --inv`, pooled with `pool_inventory_sweep.py`, over the 21 sessions of 2025. Every variant uses config `all`, the mid and weighted-mid fair values, and caps 100 and 500.
 - **ctrl:** the old setting (γ = 0.1, k = 1.5, σ in log units). It reproduces the multi-day sweep exactly.
 - **as:** A-S with σ_px = σ_log × mid.
 - **skew:** the same as `as`, but without A-S's σ²γT spread widening. Only the reservation-price shift changes.
@@ -31,7 +31,7 @@
 | as | 2.5e-4 | mid | −23.1 (−2.94) | −34.6 (−4.03) | 5,036 | 5,026 | 8 / 9 | 0.51 | −0.052 (−3.3) |
 | as | 2.5e-4 | wmid | −17.5 (−1.98) | −29.3 (−3.12) | 5,163 | 5,165 | 8 / 9 | 0.62 | −0.054 (−3.5) |
 
-Days long and short don't add up to 21, because the remaining days end flat. The `skew` rows are in `diag_out/inv_multiday_summary.csv`. They lose more as γ grows (down to −109 pt/day after fees, t −4.9), because without the spread widening a large skew pushes quotes across the touch, causing 78–308 taker fills a day.
+Days long and short don't add up to 21, because the remaining days end flat. The `skew` rows are in `output/inventory_multiday_summary.csv`. They lose more as γ grows (down to −109 pt/day after fees, t −4.9), because without the spread widening a large skew pushes quotes across the touch, causing 78–308 taker fills a day.
 
 ## Conclusions
 
@@ -50,4 +50,4 @@ Days long and short don't add up to 21, because the remaining days end flat. The
 
 **Caveat.** The 20 variants are correlated, and the t-stats aren't adjusted for multiple comparisons. But every variant, and every per-fill measure, has the same sign.
 
-`as.py` now uses the `as`, γ = 1e-4 setting.
+`backtest.py` now uses the `as`, γ = 1e-4 setting.

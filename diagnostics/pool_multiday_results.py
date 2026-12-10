@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Pool as_diag.py's daily outputs across the Jan-Feb 2025 sweep.
+"""Pool backtest_replica.py's daily outputs across the Jan-Feb 2025 sweep.
 
-Reads diag_out/summary_<date>.csv for every test date in as.py's `dates` list
-(missing days are reported and skipped). Writes only to ./diag_out:
+Reads output/summary_<date>.csv for every test date in backtest.py's `dates` list
+(missing days are reported and skipped). Writes only to ./output:
 
   multiday_summary.csv    one row per (config, fair value, cap): daily-PnL mean / SE /
                           t / share positive, mean daily fill metrics, mean PnL split
@@ -13,7 +13,7 @@ Reads diag_out/summary_<date>.csv for every test date in as.py's `dates` list
   daily_pnl_all.png       daily and cumulative PnL by strategy, config 'all'
 
 PnL is in ES index points (x$50 for dollars). Markout sign convention follows
-as_diag.summarise: sign*(mid(t+h) - mid at fill), so negative = adverse selection.
+backtest_replica.summarise: sign*(mid(t+h) - mid at fill), so negative = adverse selection.
 """
 import os
 
@@ -24,9 +24,9 @@ import numpy as np                          # noqa: E402
 import pandas as pd                         # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-OUT = os.path.join(HERE, 'diag_out')
+OUT = os.path.join(HERE, 'output')
 
-# as.py main()'s (calibration, test) pairs
+# backtest.py main()'s (calibration, test) pairs
 DATES = [('20250106', '20250107'), ('20250107', '20250108'), ('20250108', '20250110'),
          ('20250110', '20250113'), ('20250113', '20250114'), ('20250114', '20250115'),
          ('20250115', '20250116'), ('20250116', '20250117'), ('20250117', '20250121'),
@@ -38,7 +38,7 @@ CONFIGS = ['base', 'all']
 FVS = ['mid', 'wmid', 'microprice']
 CAPS = [100, 500]
 USD = 50
-FEE_PTS = 1.20 / 50            # as_diag's per-contract, per-side fee in index points
+FEE_PTS = 1.20 / 50            # backtest_replica's per-contract, per-side fee in index points
 
 SURFACE, INK, INK2, GRID = '#fcfcfb', '#0b0b0b', '#52514e', '#e4e3df'
 SERIES = {'mid': '#2a78d6', 'wmid': '#eb6834', 'microprice': '#1baf7a'}   # slots 1-3
@@ -61,7 +61,7 @@ def load_daily():
             continue
         s = pd.read_csv(p)
         s.insert(0, 'date', d)
-        s['strat'] = np.arange(len(s))           # row order == Strat.i in as_diag
+        s['strat'] = np.arange(len(s))           # row order == Strat.i in backtest_replica
         frames.append(s)
     if missing:
         print(f'missing summaries (skipped): {missing}')
@@ -107,7 +107,7 @@ KEYS = list(METRICS) + ['realized 60s net']          # net = realized 60s - fee 
 def day_sums(daily):
     """Per-day fill count and per-metric fill sums for base/all at caps 100/500.
 
-    as_diag's per-day fill metrics are plain means over that day's fills (a fill-level
+    backtest_replica's per-day fill metrics are plain means over that day's fills (a fill-level
     recomputation from fills_<date>.parquet and the features mids matched them to 1e-16),
     so mean * count rebuilds each day's sum exactly. A pooled per-fill mean and its
     day-clustered SE depend on the fills only through these sums and counts, so pooling

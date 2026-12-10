@@ -1,6 +1,6 @@
 """Validate the MBO order-book reconstruction against Databento's official mbp-1.
 
-For every ES session in ES_MBO/, replay the MBO stream through orderbook.OrderBook
+For every ES session in ES_MBO/, replay the MBO stream through order_book.OrderBook
 and compare the resulting top-of-book against the mbp-1 feed for the same day.
 
 Alignment
@@ -8,7 +8,7 @@ Alignment
 Primary ("flast"): MDP3 delivers events in packets and the final record of an
 event carries the F_LAST flag (128). Both feeds set it on the same event, so the
 book state at each F_LAST record is directly comparable. Joined on
-(ts_event, sequence). This is also exactly where es_mbo_to_parquet.py snapshots
+(ts_event, sequence). This is also exactly where build_features_from_mbo.py snapshots
 the book, so it measures the accuracy of the features the strategy actually uses.
 
 Secondary ("seq"): the older compare_bbo.py approach -- take the last state per
@@ -20,10 +20,10 @@ Every mutation goes through the user's own OrderBook.handle(), so this tests the
 real reconstruction code rather than a reimplementation of it.
 
 Usage:
-    python recon_check.py                  # every session with mbp-1 available
-    python recon_check.py 20250106         # one session
-    python recon_check.py --limit 3000000  # smoke test, first N MBO records
-    python recon_check.py --no-seq         # skip the secondary alignment
+    python validate_book_reconstruction.py                  # every session with mbp-1 available
+    python validate_book_reconstruction.py 20250106         # one session
+    python validate_book_reconstruction.py --limit 3000000  # smoke test, first N MBO records
+    python validate_book_reconstruction.py --no-seq         # skip the secondary alignment
 """
 
 import os
@@ -38,7 +38,7 @@ import pandas as pd
 import databento as db
 
 sys.path.insert(0, '/Volumes/T9/Market_making')
-from orderbook import OrderBook
+from order_book import OrderBook
 
 MBO_DIR = '/Volumes/T9/Market_making/ES_MBO'
 MBP1_DIR = '/Volumes/T9/Market_making/ES_MBP1'
@@ -282,7 +282,7 @@ def main(argv):
         return
 
     df = pd.DataFrame(rows)
-    out = os.path.join(OUT_DIR, 'recon_accuracy.csv')
+    out = os.path.join(OUT_DIR, 'reconstruction_accuracy.csv')
     df.to_csv(out, index=False)
 
     print('\n=== summary across sessions (F_LAST alignment) ===')

@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""ES price vs each strategy's inventory on one day, from as_diag.py output.
+"""ES price vs each strategy's inventory on one day, from backtest_replica.py output.
 
 Two stacked panels on a shared time axis (never two y-scales on one panel):
   top     ES mid, 09:30-19:00 ET, with the unquoted 16:00-19:00 stretch shaded
-  bottom  inventory of the as.py strategies at one cap, flat-extended after
-          16:00 to the inventory as.py finally marks at 19:00
+  bottom  inventory of the backtest.py strategies at one cap, flat-extended after
+          16:00 to the inventory backtest.py finally marks at 19:00
 """
 import argparse
 import os
@@ -31,7 +31,7 @@ def main():
     ap.add_argument('--config', default='base')
     args = ap.parse_args()
 
-    out_dir = os.path.join(HERE, 'diag_out')
+    out_dir = os.path.join(HERE, 'output')
     paths = np.load(os.path.join(out_dir, f'paths_{args.date}.npz'))
     summary = pd.read_csv(os.path.join(out_dir, f'summary_{args.date}.csv'))
     labels = list(paths['labels'])
@@ -45,7 +45,7 @@ def main():
     px = px.resample('10s').last().dropna()
     close_t, end_t = t[-1], px.index[-1]
     flattens = args.config in ('c', 'all')          # these configs exit at 16:00
-    name = {'base': 'as.py as written', 'all': 'all fixes'}.get(args.config, f'config {args.config}')
+    name = {'base': 'backtest.py as written', 'all': 'all fixes'}.get(args.config, f'config {args.config}')
 
     plt.rcParams.update({'font.size': 10, 'axes.edgecolor': GRID, 'axes.labelcolor': INK2,
                          'xtick.color': INK2, 'ytick.color': INK2, 'text.color': INK})
