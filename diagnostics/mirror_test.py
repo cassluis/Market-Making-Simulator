@@ -2,13 +2,13 @@
 """Mirror test for the long-inventory bias: is it the simulator or the tape?
 
 Reflect one day's MBO tape through a price C (every price p -> C - p, bid <-> ask)
-and run as_diag.simulate() -- unchanged -- on it. If the simulator treats bids and
+and run backtest_replica.simulate() -- unchanged -- on it. If the simulator treats bids and
 asks alike, the mirrored run is the original run upside down: every buy becomes a
 sell at C - px at the same timestamp, and inventory flips sign. Any asymmetry in
 quotes(), the fill/queue logic or OrderBook shows up as a mismatch.
 
 The identity pass goes through the same record shim, so it also checks the shim
-against the sweep's diag_out/fills_<date>.parquet.
+against the sweep's output/fills_<date>.parquet.
 
 Fair values are reflected the same way (mid' = C - mid, wmid' = C - wmid: wmid is
 exactly antisymmetric under bs <-> as). Volatility is kept as is; it only enters
@@ -30,9 +30,9 @@ import pandas as pd
 import databento as db
 import databento_dbn as dbn
 
-import as_diag
+import backtest_replica
 
-OUT = as_diag.OUT
+OUT = backtest_replica.OUT
 C = 12_000.0                      # mirror price, on the tick grid: mirrored ES ~6,000
 K = int(round(C * 1e9))
 UNDEF = 2**63 - 1
@@ -62,7 +62,7 @@ def records(path, mirror, counts):
 
 
 class Shim:
-    """Stands in for the databento module inside as_diag."""
+    """Stands in for the databento module inside backtest_replica."""
     def __init__(self, mirror, counts):
         outer = self
 
@@ -76,23 +76,23 @@ class Shim:
 def make_strats(fvs, mirror):
     strats = []
     for c in CONFIGS:
-        flags = as_diag.CONFIGS[c][0]
+        flags = backtest_replica.CONFIGS[c][0]
         for cap in CAPS:
             for fv in FVS:
                 series = C - fvs[fv] if mirror else fvs[fv]
-                strats.append(as_diag.Strat(len(strats), c, fv, fv, series, cap, flags))
+                strats.append(backtest_replica.Strat(len(strats), c, fv, fv, series, cap, flags))
     return strats
 
 
 def run(args):
     t0 = time.time()
-    sample_times, vols, fvs, _, _ = as_diag.build_fair_values(args.cal, args.date)
+    sample_times, vols, fvs, _, _ = backtest_replica.build_fair_values(args.cal, args.date)
     print(f'fair values {time.time() - t0:.0f}s', flush=True)
     strats = make_strats(fvs, args.mode == 'mirror')
     counts = collections.Counter()
-    as_diag.db = Shim(args.mode == 'mirror', counts)
-    mbo = f'{as_diag.ROOT}/ES_MBO/glbx-mdp3-{args.date}.mbo.dbn.zst'
-    fills, _ = as_diag.simulate(mbo, sample_times, vols, strats, args.limit)
+    backtest_replica.db = Shim(args.mode == 'mirror', counts)
+    mbo = f'{backtest_replica.ROOT}/ES_MBO/glbx-mdp3-{args.date}.mbo.dbn.zst'
+    fills, _ = backtest_replica.simulate(mbo, sample_times, vols, strats, args.limit)
     tag = f'{args.date}_{args.mode}' + (f'_limit{args.limit}' if args.limit else '')
     f = pd.DataFrame(fills)
     f['label'] = [f'{strats[i].config}|{strats[i].fv_name}|{strats[i].max_inv}' for i in f['s']]
@@ -106,7 +106,7 @@ def run(args):
 
 
 def sweep(date):
-    """The sweep's own fills and summary (as_diag.simulate on the raw tape), relabelled."""
+    """The sweep's own fills and summary (backtest_replica.simulate on the raw tape), relabelled."""
     sw = pd.read_parquet(os.path.join(OUT, f'fills_{date}.parquet'))
     ss = pd.read_csv(os.path.join(OUT, f'summary_{date}.csv'))
     lab = (ss['config'] + '|' + ss['fair value'] + '|' + ss['max inventory'].astype(str))
@@ -154,7 +154,7 @@ def compare(args):
 
 def summary_all():
     """Every day with a mirrored run vs the sweep: is it an exact mirror, fill by fill?"""
-    from multiday import DATES
+    from pool_multiday_results import DATES
     rows = []
     for _, d in DATES:
         p = os.path.join(OUT, f'mirror_fills_{d}_mirror.parquet')

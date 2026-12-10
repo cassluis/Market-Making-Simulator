@@ -11,9 +11,9 @@ filtered_mbo/
 *.zip
 
 # Large diagnostic outputs (regenerate with the diagnostics scripts)
-diagnostics/diag_out/*.parquet
-diagnostics/diag_out/*.npz
-diagnostics/diag_out/logs/
+diagnostics/output/*.parquet
+diagnostics/output/*.npz
+diagnostics/output/logs/
 
 # Python / macOS
 __pycache__/

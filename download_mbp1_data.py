@@ -3,7 +3,7 @@
 Mirrors the MBO batch job exactly -- GLBX.MDP3, symbols ES.c.0, stype_in
 continuous, stype_out instrument_id, one UTC day per file -- so the two feeds
 carry the same instrument and the same MDP3 sequence numbers, which is what
-recon_check.py joins on.
+validate_book_reconstruction.py joins on.
 
 Uses the batch API rather than streaming get_range: the streaming endpoint
 delivers this volume at ~3 MB/min, which is ~11 hours for the set, while batch
@@ -14,9 +14,9 @@ before it can exceed BUDGET_USD. Resumable -- days already on disk are excluded
 from the requested range, and download() skips files it already has.
 
 Usage:
-    python fetch_mbp1.py --dry-run    # price it, submit nothing
-    python fetch_mbp1.py              # submit, wait, download
-    python fetch_mbp1.py --resume     # re-attach to the newest pending job
+    python download_mbp1_data.py --dry-run    # price it, submit nothing
+    python download_mbp1_data.py              # submit, wait, download
+    python download_mbp1_data.py --resume     # re-attach to the newest pending job
 """
 
 import os
@@ -88,7 +88,7 @@ def wait_and_download(client, job_id):
     mb = sum(os.path.getsize(p) for p in got) / 1e6
     print(f'  {len(got)} data files, {mb:,.0f} MB in {time.time() - t1:.0f}s')
 
-    # batch download nests files under <job_id>/ -- flatten so recon_check
+    # batch download nests files under <job_id>/ -- flatten so validate_book_reconstruction
     # picks them up from a single directory.
     moved = 0
     for p in got:

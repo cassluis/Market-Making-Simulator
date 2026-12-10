@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Per-strategy statistics from as.py's backtest_daily_results.csv.
+"""Per-strategy statistics from backtest.py's backtest_daily_results.csv.
 
 For each (period, fair value, max inventory): days, mean PnL per day before and
 after fees (index points, x$50 for dollars), t-stat over days, share of
 positive days after fees, and trades per day. Periods: 2025 (Jan-Feb, ESH5),
 2026 (Aug-Sep, front month by daily volume), and both together.
 
-Usage:  python3 -B as_results.py            -> diag_out/as_results.csv
+Usage:  python3 -B backtest_stats.py            -> output/backtest_stats.csv
 """
 import os
 
@@ -14,7 +14,7 @@ import numpy as np
 import pandas as pd
 
 ROOT = '/Volumes/T9/Market_making'
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'diag_out')
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'output')
 
 
 def stats(g):
@@ -38,7 +38,7 @@ def main():
             .apply(stats, include_groups=False)
             .reset_index())
     os.makedirs(OUT, exist_ok=True)
-    rows.to_csv(os.path.join(OUT, 'as_results.csv'), index=False)
+    rows.to_csv(os.path.join(OUT, 'backtest_stats.csv'), index=False)
     pd.set_option('display.width', 200)
     print(rows.round(3).to_string(index=False))
 

@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Instrumented re-run of as.py's backtest, with each suspected bug switchable.
+"""Instrumented re-run of backtest.py's backtest, with each suspected bug switchable.
 
-Read-only against the strategy folder: it imports orderbook, fvest and as from
-there and writes only to ./diag_out.
+Read-only against the strategy folder: it imports order_book, fair_value_estimators and backtest from
+there and writes only to ./output.
 
 One pass over the day's MBO file drives every variant at once:
 
-  base  as.py as written
+  base  backtest.py as written
   a     no queue decrement on 'T' -- CME follows every resting fill with a C/M
         on the same order, which the C/M branch already takes off the queue
   b     a size increase loses priority (drop it from the queue ahead); clamp >= 0
@@ -19,14 +19,14 @@ One pass over the day's MBO file drives every variant at once:
 
 Inventory-control variant (--inv), run on config 'all' only:
 
-  as.py passes sigma = std of 1 s LOG returns (~5e-5), so the reservation shift
+  backtest.py passes sigma = std of 1 s LOG returns (~5e-5), so the reservation shift
   q*sigma^2*gamma*T_t is ~2e-6 pt per contract: inventory control is off. With
   sigma in price units (sigma_log * mid, ~0.3 pt/sqrt(s)) gamma must shrink by
   ~1e3-1e4. Each gamma in INV_GAMMAS gets k = inv_k(gamma), which keeps the
-  zero-inventory spread (2/gamma)ln(1+gamma/k) at as.py's 1.291 pt, so only
+  zero-inventory spread (2/gamma)ln(1+gamma/k) at backtest.py's 1.291 pt, so only
   the inventory term (and A-S's sigma^2*gamma*T_t spread term) changes.
 
-  ctrl  as.py's gamma = 0.1, k = 1.5, sigma in log units (= config 'all')
+  ctrl  backtest.py's gamma = 0.1, k = 1.5, sigma in log units (= config 'all')
   as    AS.quotes with sigma in price units
   skew  as 'as' but without the sigma^2*gamma*T_t spread widening: only the
         reservation-price shift bites (separates skew from wider quotes)
@@ -41,13 +41,12 @@ PnL is split exactly (all in index points, x$50 for dollars):
   liq         q_final*(liquidation_px - final_mid)      crossing the spread to exit
 
 Usage:
-  python3 -B as_diag.py                       # 20250131 -> 20250203
-  python3 -B as_diag.py --original            # as.run_backtest itself (port check)
-  python3 -B as_diag.py --cal 20250106 --date 20250107
-  python3 -B as_diag.py --cal 20250106 --date 20250107 --inv   # inventory-control sweep
+  python3 -B backtest_replica.py                       # 20250131 -> 20250203
+  python3 -B backtest_replica.py --original            # backtest.run_backtest itself (port check)
+  python3 -B backtest_replica.py --cal 20250106 --date 20250107
+  python3 -B backtest_replica.py --cal 20250106 --date 20250107 --inv   # inventory-control sweep
 """
 import argparse
-import importlib
 import os
 import sys
 import time
@@ -59,17 +58,17 @@ import databento as db
 ROOT = '/Volumes/T9/Market_making'
 sys.path.insert(0, ROOT)
 
-import orderbook                                   # noqa: E402
-from fvest import Stoikov, get_imbalance_bins      # noqa: E402
-AS = importlib.import_module('as')                 # 'as' is a keyword: no plain import
+import order_book                                    # noqa: E402
+from fair_value_estimators import Stoikov, get_imbalance_bins      # noqa: E402
+import backtest as AS                              # noqa: E402
 
-CFG = AS.config(gamma=0.1, k=1.5)   # the pre-fix as.py values the sweeps were run with
+CFG = AS.config(gamma=0.1, k=1.5)   # the pre-fix backtest.py values the sweeps were run with
 TICK = CFG.ticksize
 FEE_PTS = 1.20 / 50            # ~$1.20 per contract per side, in ES index points
 MARKOUTS = (1, 10, 60)         # seconds
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'diag_out')
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'output')
 
-LIMITS_BASE = [10, 25, 50, 100, 250, 500]   # as.py's grid, for the port check
+LIMITS_BASE = [10, 25, 50, 100, 250, 500]   # backtest.py's grid, for the port check
 LIMITS_ABL = [100, 500]
 
 # name: (flags, which microprice series the 'microprice' strategy quotes around)
@@ -89,11 +88,11 @@ CONFIGS = {
 # (about 10x that at the open, 0 at the close).
 INV_GAMMAS = [1e-5, 2.5e-5, 5e-5, 1e-4, 2.5e-4]
 INV_FVS = ['mid', 'wmid']
-INV_SPREAD0 = (2 / CFG.gamma) * np.log(1 + CFG.gamma / CFG.k)    # as.py's 1.291 pt
+INV_SPREAD0 = (2 / CFG.gamma) * np.log(1 + CFG.gamma / CFG.k)    # backtest.py's 1.291 pt
 
 
 def inv_k(gamma):
-    """k that keeps (2/gamma)ln(1+gamma/k) at as.py's zero-inventory spread."""
+    """k that keeps (2/gamma)ln(1+gamma/k) at backtest.py's zero-inventory spread."""
     return gamma / np.expm1(gamma * INV_SPREAD0 / 2)
 
 
@@ -113,7 +112,7 @@ def fixed_G(df, bins, n_imb=10, steps=6):
     """Stoikov's G* with the state space written out explicitly.
 
     States are the n_imb imbalance buckets at a one-tick spread. As in Stoikov's
-    code (and mm_sim.prep_data_sym) the next state is the next ONE-TICK row, so a
+    code (and early_market_maker_sim.prep_data_sym) the next state is the next ONE-TICK row, so a
     move is always +-1 tick and K = [-tick, +tick]. Counts land at explicit
     indices via np.add.at, so nothing can be silently reshaped.
     """
@@ -150,9 +149,9 @@ def fixed_G(df, bins, n_imb=10, steps=6):
 
 
 def build_fair_values(cal_date, date):
-    """as.py main()'s preparation, line for line, plus the d/e/all variants."""
-    lob_cal = orderbook.load(f'{ROOT}/features/{cal_date}.parquet')
-    lob = orderbook.load(f'{ROOT}/features/{date}.parquet')
+    """backtest.py main()'s preparation, line for line, plus the d/e/all variants."""
+    lob_cal = order_book.load(f'{ROOT}/features/{cal_date}.parquet')
+    lob = order_book.load(f'{ROOT}/features/{date}.parquet')
     cal_raw = lob_cal.copy()                 # prep_data_sym adds columns in place
 
     T_cal, _, _ = Stoikov.prep_data_sym(lob_cal, 10, 1, 1)
@@ -198,7 +197,7 @@ def build_fair_values(cal_date, date):
 class Tracker:
     """Queue position of one resting 1-lot. Strategies that placed the same price
     on the same event under the same queue rules share one: their queues evolve
-    identically, so one update stands in for as.py's per-strategy copies."""
+    identically, so one update stands in for backtest.py's per-strategy copies."""
     __slots__ = ('side', 'price', 'q', 'ahead', 'fix_a', 'fix_b', 'owners', 'alive')
 
     def __init__(self, side, price, q, ahead, fix_a, fix_b):
@@ -258,7 +257,7 @@ def make_inv_strats(fvs, vols, caps=LIMITS_ABL):
 
 
 def simulate(path, sample_times, vols, strats, limit=None):
-    book = orderbook.OrderBook()
+    book = order_book.OrderBook()
     live = (set(), set())                  # trackers with owners: bids, asks
     watch = {}                             # order_id -> trackers holding it in .ahead
     fills = {k: [] for k in ('s', 'ts', 'sign', 'px', 'mid2', 'kind')}
@@ -545,7 +544,7 @@ def main():
     ap.add_argument('--date', default='20250203')
     ap.add_argument('--limit', type=int, default=None, help='smoke test: first N records')
     ap.add_argument('--original', action='store_true',
-                    help="run as.run_backtest itself on as.py's inventory grid")
+                    help="run backtest.run_backtest itself on backtest.py's inventory grid")
     ap.add_argument('--inv', action='store_true',
                     help="inventory-control sweep: config 'all', ctrl/as/skew x INV_GAMMAS")
     args = ap.parse_args()
@@ -556,7 +555,7 @@ def main():
     sample_times, vols, fvs, G6, G_fix = build_fair_values(args.cal, args.date)
     print(f'fair values built in {time.time() - t0:.0f}s; {len(sample_times):,} samples')
     np.set_printoptions(precision=4, suppress=True)
-    print(f'G6 as.py  : {G6}   G[i]+G[9-i] = {G6 + G6[::-1]}')
+    print(f'G6 backtest.py  : {G6}   G[i]+G[9-i] = {G6 + G6[::-1]}')
     print(f'G fixed   : {G_fix}   G[i]+G[9-i] = {G_fix + G_fix[::-1]}')
 
     if args.original:
@@ -564,7 +563,7 @@ def main():
                               {'mid': fvs['mid'], 'wmid': fvs['wmid'], 'microprice': fvs['mp']},
                               vols, CFG.starting_capital, LIMITS_BASE,
                               CFG.gamma, CFG.k, CFG.ticksize)
-        out = os.path.join(OUT, f'original_{args.date}.csv')
+        out = os.path.join(OUT, f'pre_fix_backtest_{args.date}.csv')
         res.to_csv(out, index=False)
         print(res.to_string(index=False))
         print(f'wrote {out}  ({time.time() - t0:.0f}s)')
@@ -574,7 +573,7 @@ def main():
         strats = make_inv_strats(fvs, vols)
         print(f'{len(strats)} strategies: ctrl + as/skew x gamma {INV_GAMMAS}')
         labels = [f'{s.variant}|{s.gamma:g}|{s.fv_name}|{s.max_inv}' for s in strats]
-        pre = 'inv_'
+        pre = 'inventory_'
     else:
         strats = make_strats(fvs, CONFIGS, LIMITS_BASE, LIMITS_ABL)
         print(f'{len(strats)} strategies across {len(CONFIGS)} configs')

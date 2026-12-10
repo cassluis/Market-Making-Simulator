@@ -5,13 +5,13 @@ than the matching ask?
 For every RTH second t the mid strategy (as.quotes at zero inventory) quotes
   q_b = floor((mid_t - h)/tick)*tick,  q_a = ceil((mid_t + h)/tick)*tick,
   h = log(1 + gamma/k)/gamma  (the vol^2*gamma*T_t term is ~1e-7 pt, ignored)
-with mid_t sampled exactly as as.py does (last book mid in (t-1s, t]). Using only
+with mid_t sampled exactly as backtest.py does (last book mid in (t-1s, t]). Using only
 features/<date>_trades.parquet, count the seconds in which the next second's
 trades reach the bid (any print <= q_b) or the ask (any print >= q_a), the
 volume printed there, and plain 1 s mid moves of >= 1 pt each way.
 
 Compares those per-day counts with the sweep's fills (all|mid|500, before 16:00).
-Writes diag_out/market_asym.csv.
+Writes output/bid_ask_asymmetry.csv.
 """
 import os
 import sys
@@ -19,19 +19,19 @@ import sys
 import numpy as np
 import pandas as pd
 
-import as_diag
+import backtest_replica
 
-ROOT = as_diag.ROOT
+ROOT = backtest_replica.ROOT
 sys.path.insert(0, ROOT)
-import orderbook                                    # noqa: E402
+import order_book                                     # noqa: E402
 
-CFG, TICK = as_diag.CFG, as_diag.TICK
+CFG, TICK = backtest_replica.CFG, backtest_replica.TICK
 H = np.log(1 + CFG.gamma / CFG.k) / CFG.gamma
-DATES = [d for _, d in __import__('multiday').DATES]
+DATES = [d for _, d in __import__('pool_multiday_results').DATES]
 
 
 def day(d):
-    lob = orderbook.load(f'{ROOT}/features/{d}.parquet')
+    lob = order_book.load(f'{ROOT}/features/{d}.parquet')
     s = lob[['time', 'mid']].copy()
     s['time'] = pd.to_datetime(s['time'], unit='ns').dt.ceil(CFG.sample_freq)
     s = s.groupby('time')['mid'].last()
@@ -64,10 +64,10 @@ def day(d):
 
 
 def sim_fills(d, label='all|mid|500'):
-    ss = pd.read_csv(os.path.join(as_diag.OUT, f'summary_{d}.csv'))
+    ss = pd.read_csv(os.path.join(backtest_replica.OUT, f'summary_{d}.csv'))
     lab = ss['config'] + '|' + ss['fair value'] + '|' + ss['max inventory'].astype(str)
     i = int(np.flatnonzero(lab == label)[0])
-    f = pd.read_parquet(os.path.join(as_diag.OUT, f'fills_{d}.parquet'))
+    f = pd.read_parquet(os.path.join(backtest_replica.OUT, f'fills_{d}.parquet'))
     f = f[(f['s'] == i) & f['pre']]
     return int((f['sign'] > 0).sum()), int((f['sign'] < 0).sum())
 
@@ -80,7 +80,7 @@ def main():
         rows.append(r)
         print(r, flush=True)
     df = pd.DataFrame(rows)
-    df.to_csv(os.path.join(as_diag.OUT, 'market_asym.csv'), index=False)
+    df.to_csv(os.path.join(backtest_replica.OUT, 'bid_ask_asymmetry.csv'), index=False)
     pd.set_option('display.width', 250)
     print(df.to_string(index=False))
     tot = df.drop(columns=['date']).sum()

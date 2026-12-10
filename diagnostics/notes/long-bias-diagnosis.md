@@ -8,7 +8,7 @@
 
 **Method.**
 - Each day's real MBO tape was reflected through C = 12,000: every price p becomes C − p, and bids and asks swap.
-- The fair values were reflected the same way, and the unchanged `as_diag.simulate()` was run on the result.
+- The fair values were reflected the same way, and the unchanged `backtest_replica.simulate()` was run on the result.
 - It covered 8 strategies: {base, all} × {mid, weighted mid} × cap {100, 500}.
 
 **Result.** **All 168 (day, strategy) pairs are exact mirrors.** Every fill has the same timestamp, the opposite sign and price C − p, and the 16:00 inventory flips sign. If the quoting, the queue logic or the order book were asymmetric, the mirrored run would still lean long. It leans short instead.
@@ -23,7 +23,7 @@
 - The fair-value mid equals the simulated book's mid at quote time (mean difference 2e-5 pt).
 - Buys and sells fill at the same edge against the mid (0.0922 vs 0.0927 pt).
 
-## 2. The tape itself (`market_asym.py`, no simulator)
+## 2. The tape itself (`bid_ask_asymmetry.py`, no simulator)
 
 **Method.** For each regular-hours second, take the mid strategy's zero-inventory quotes and count how often the next second's trades reach the bid level versus the ask level.
 

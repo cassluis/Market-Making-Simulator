@@ -1,7 +1,7 @@
 """
 Split the combined ES.FUT + CL.FUT MBO download in ES_CL_MBO into
 per-product daily files in ES_FUT_MBO and CL_MBO.
-(Run es_front_month.py afterwards to build the front-month ES files in ES_MBO.)
+(Run select_front_month.py afterwards to build the front-month ES files in ES_MBO.)
 
 Every record is kept (all expiries and spreads). Records are routed by
 instrument_id using the symbol mappings in each file's DBN header, and
@@ -10,8 +10,8 @@ each output gets its own header containing only that product's symbols.
 Streams the raw 56-byte MBO records through numpy, so memory stays low.
 Resumable: skips any day whose ES and CL outputs both already exist.
 
-Usage:  python3 split_es_cl_mbo.py              (all days)
-        python3 split_es_cl_mbo.py 20260906     (selected days)
+Usage:  python3 split_multi_contract_mbo.py              (all days)
+        python3 split_multi_contract_mbo.py 20260906     (selected days)
 """
 
 import os

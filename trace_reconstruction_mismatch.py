@@ -3,7 +3,7 @@
 Answers *why* a packet disagrees, by showing every record on both feeds for that
 sequence side by side, plus the replayed book state after each MBO record.
 
-Usage:  python recon_trace.py 20250106 149529 [267426 ...]
+Usage:  python trace_reconstruction_mismatch.py 20250106 149529 [267426 ...]
 """
 
 import sys
@@ -13,9 +13,9 @@ import os
 import databento as db
 
 sys.path.insert(0, r'F:/market_making')
-from recon_check import (top, day_of, INSTRUMENT_ID, MBO_DIR, MBP1_DIR,
+from validate_book_reconstruction import (top, day_of, INSTRUMENT_ID, MBO_DIR, MBP1_DIR,
                          LEGACY_MBP1_DIR, UNDEF_PRICE)
-from mm_sim import OrderBook
+from early_market_maker_sim import OrderBook
 
 
 def px(p):

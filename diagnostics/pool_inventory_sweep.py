@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""Pool as_diag.py --inv daily outputs across the Jan-Feb 2025 sweep.
+"""Pool backtest_replica.py --inv daily outputs across the Jan-Feb 2025 sweep.
 
-Reads diag_out/inv_summary_<date>.csv and inv_paths_<date>.npz for every test date
-in multiday.DATES and pools them the way multiday.py does (daily-PnL mean / t over
+Reads output/inventory_summary_<date>.csv and inventory_paths_<date>.npz for every test date
+in pool_multiday_results.DATES and pools them the way pool_multiday_results.py does (daily-PnL mean / t over
 days; per-fill realized spread pooled over fills with day-clustered SEs).
-Writes only to ./diag_out:
+Writes only to ./output:
 
-  inv_multiday_summary.csv   one row per (variant, gamma, fair value, cap)
-  inv_multiday_daily.csv     the concatenated daily summaries (+ inventory at 15:30)
-  inv_port_check.csv         ctrl rows vs the sweep's summary_<date>.csv ('all' rows)
+  inventory_multiday_summary.csv   one row per (variant, gamma, fair value, cap)
+  inventory_multiday_daily.csv     the concatenated daily summaries (+ inventory at 15:30)
+  inventory_port_check.csv         ctrl rows vs the sweep's summary_<date>.csv ('all' rows)
 
 PnL is in ES index points (x$50 for dollars).
 """
@@ -18,10 +18,10 @@ import os
 import numpy as np
 import pandas as pd
 
-import multiday
-from multiday import DATES, FEE_PTS, mean_se, pooled
+import pool_multiday_results
+from pool_multiday_results import DATES, FEE_PTS, mean_se, pooled
 
-OUT = multiday.OUT
+OUT = pool_multiday_results.OUT
 CHECK_AT = ('15:30', '15:55')                # ET times to sample inventory at
 SKEW_AT = ('09:35', '10:00', '12:00', '15:00', '15:55')
 
@@ -44,13 +44,13 @@ def et_index(ts_ns, hhmm):
 def load():
     frames, skew_rows, missing = [], [], []
     for _, d in DATES:
-        p = os.path.join(OUT, f'inv_summary_{d}.csv')
+        p = os.path.join(OUT, f'inventory_summary_{d}.csv')
         if not os.path.exists(p):
             missing.append(d)
             continue
         s = pd.read_csv(p)
         s.insert(0, 'date', d)
-        z = np.load(os.path.join(OUT, f'inv_paths_{d}.npz'))
+        z = np.load(os.path.join(OUT, f'inventory_paths_{d}.npz'))
         inv, ts = z['inv'], z['sample_ts']
         for hhmm in CHECK_AT:
             s[f'inv {hhmm}'] = inv[:, et_index(ts, hhmm)]
@@ -148,7 +148,7 @@ def show(tab, skew, cap):
     print(hdr)
     print('|' + '---|' * (hdr.count('|') - 1))
     for _, r in t.iterrows():
-        if r['variant'] == 'ctrl':        # as.py: sigma in log units
+        if r['variant'] == 'ctrl':        # backtest.py: sigma in log units
             sk = f"{r['gamma'] * skew['median log units'].median():.0e}"
         else:
             sk = f"{r['gamma'] * med:.3f}"
@@ -164,10 +164,10 @@ def show(tab, skew, cap):
 def main():
     daily, skew, missing = load()
     print(f"{daily['date'].nunique()} days loaded")
-    daily.to_csv(os.path.join(OUT, 'inv_multiday_daily.csv'), index=False)
+    daily.to_csv(os.path.join(OUT, 'inventory_multiday_daily.csv'), index=False)
 
     pc = port_check(daily)
-    pc.to_csv(os.path.join(OUT, 'inv_port_check.csv'), index=False)
+    pc.to_csv(os.path.join(OUT, 'inventory_port_check.csv'), index=False)
     dcols = [c for c in pc if c.startswith('d ')]
     print('port check (ctrl - sweep all), max |diff|:', pc[dcols].abs().max().to_dict(),
           f'over {pc["date"].nunique()} days')
@@ -176,7 +176,7 @@ def main():
     print(skew.drop(columns='date').describe().loc[['mean', '50%', 'min', 'max']].round(0).to_string())
 
     tab = table(daily)
-    tab.to_csv(os.path.join(OUT, 'inv_multiday_summary.csv'), index=False)
+    tab.to_csv(os.path.join(OUT, 'inventory_multiday_summary.csv'), index=False)
 
     pd.set_option('display.width', 250)
     pd.set_option('display.max_columns', 60)

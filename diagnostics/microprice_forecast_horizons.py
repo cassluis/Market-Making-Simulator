@@ -1,7 +1,7 @@
 """Micro-price vs mid vs weighted mid as forecasts of the future mid -- corrected estimator.
 
 Replaces microprice_horizons.py / microprice_horizons_ns4.py, whose estimators (copied
-from mm_sim.Stoikov / fvest.Stoikov) use np.resize on mis-shaped pivot tables, so the
+from early_market_maker_sim.Stoikov / fair_value_estimators.Stoikov) use np.resize on mis-shaped pivot tables, so the
 R1 / R2 matrices -- and therefore G6 -- are scrambled. Those results are invalid.
 
 What is kept from microprice_horizons.py
@@ -12,9 +12,9 @@ What is kept from microprice_horizons.py
 
 What changes (all deliberate)
   - estimator: as.estimate_G6 (correct shapes), applied causally exactly as as.main():
-    bins from fvest.get_imbalance_bins(calibration day), G6 fitted on the calibration
+    bins from fair_value_estimators.get_imbalance_bins(calibration day), G6 fitted on the calibration
     day, mp = mid + G6[bucket] on one-tick rows, mp = mid elsewhere
-  - out of sample: calibrate on day d, test on day d+1, using as.py's 21 2025 pairs.
+  - out of sample: calibrate on day d, test on day d+1, using backtest.py's 21 2025 pairs.
     The original fitted and scored on the SAME day.
   - the target is h events ahead in the raw RTH event stream. The original shifted
     within its filtered table (one-tick rows that also passed a |next-row move| <= 1 tick
@@ -23,14 +23,13 @@ What changes (all deliberate)
   - a secondary "all rows" scope scores every RTH row (mp = mid off one-tick spreads).
 
 Outputs
-  diagnostics/diag_out/microprice_horizons_fixed.csv        per (scope, horizon) summary
-  diagnostics/diag_out/microprice_horizons_fixed_daily.csv  per (day, scope, horizon)
+  diagnostics/output/microprice_forecast_horizons.csv        per (scope, horizon) summary
+  diagnostics/output/microprice_forecast_horizons_daily.csv  per (day, scope, horizon)
 
-Run:  cd /private/tmp && python3 -B /Volumes/T9/Market_making/diagnostics/microprice_horizons_fixed.py
+Run:  cd /private/tmp && python3 -B /Volumes/T9/Market_making/diagnostics/microprice_forecast_horizons.py
 """
 
 import gc
-import importlib
 import os
 import sys
 import time
@@ -41,20 +40,20 @@ import pandas as pd
 ROOT = '/Volumes/T9/Market_making'
 sys.path.insert(0, ROOT)
 
-AS = importlib.import_module('as')          # 'as' is a keyword, so import by name
-import orderbook                            # noqa: E402
-from fvest import get_imbalance_bins        # noqa: E402
+import backtest as AS                       # noqa: E402
+import order_book                             # noqa: E402
+from fair_value_estimators import get_imbalance_bins        # noqa: E402
 
 FEATURES = os.path.join(ROOT, 'features')
-OUT_DIR = os.path.join(ROOT, 'diagnostics', 'diag_out')
-OUT = os.path.join(OUT_DIR, 'microprice_horizons_fixed.csv')
-OUT_DAILY = os.path.join(OUT_DIR, 'microprice_horizons_fixed_daily.csv')
+OUT_DIR = os.path.join(ROOT, 'diagnostics', 'output')
+OUT = os.path.join(OUT_DIR, 'microprice_forecast_horizons.csv')
+OUT_DAILY = os.path.join(OUT_DIR, 'microprice_forecast_horizons_daily.csv')
 
 TICK = AS.config.ticksize
 N_IMB, STEPS = 10, 6
 HORIZONS = [1, 5, 10, 25, 50, 100, 250, 500, 1000]
 
-# as.py main() date list, 2025 sessions only
+# backtest.py main() date list, 2025 sessions only
 DATES = [
     ("20250106", "20250107"), ("20250107", "20250108"), ("20250108", "20250110"),
     ("20250110", "20250113"), ("20250113", "20250114"), ("20250114", "20250115"),
@@ -84,12 +83,12 @@ def main():
     t0 = time.perf_counter()
     rows = []
     for cal, test in DATES:
-        lob_cal = orderbook.load(os.path.join(FEATURES, f'{cal}.parquet'))
+        lob_cal = order_book.load(os.path.join(FEATURES, f'{cal}.parquet'))
         bins = get_imbalance_bins(lob_cal, N_IMB)
         G6 = AS.estimate_G6(lob_cal, bins, N_IMB, STEPS, TICK)
         del lob_cal
 
-        lob = orderbook.load(os.path.join(FEATURES, f'{test}.parquet'))
+        lob = order_book.load(os.path.join(FEATURES, f'{test}.parquet'))
         ts, mid, wmid, mp, one_tick = fair_values(lob, bins, G6)
         del lob
         n = len(mid)

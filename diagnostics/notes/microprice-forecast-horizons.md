@@ -6,11 +6,11 @@
 - **Against the plain mid:** yes, by up to 23% lower MSE at about 30 ms.
 - **Against the weighted mid:** only at the very shortest horizons, under about 10 ms. From about 85 ms onwards the weighted mid is marginally better.
 
-The earlier study (`microprice_horizons.py`, not in this repo) used estimators that `np.resize` scrambled, so its results are invalid. This is the corrected version, `microprice_horizons_fixed.py`.
+The earlier study (`microprice_horizons.py`, not in this repo) used estimators that `np.resize` scrambled, so its results are invalid. This is the corrected version, `microprice_forecast_horizons.py`.
 
 ## Method
 
-- **Estimator:** `as.estimate_G6`, applied exactly as in `as.py`.
+- **Estimator:** `as.estimate_G6`, applied exactly as in `backtest.py`.
   - imbalance buckets from the calibration day (10 buckets)
   - G\* with 6 terms
   - micro-price = mid + G\*(bucket) on one-tick spreads, and = mid elsewhere

@@ -1,16 +1,16 @@
 """
 Build front-month-only ES MBO files for orderbook replay / backtesting.
 
-For each all-contract file in ES_FUT_MBO (output of split_es_cl_mbo.py), picks
+For each all-contract file in ES_FUT_MBO (output of split_multi_contract_mbo.py), picks
 the outright ES contract with the most traded volume that day and writes only
 its records to ES_MBO under the same filename. This matches the single-contract
-ES.c.0 files already in ES_MBO, so es_mbo_to_parquet.py and as.py can replay
+ES.c.0 files already in ES_MBO, so build_features_from_mbo.py and backtest.py can replay
 them into one OrderBook.
 
 Resumable: skips any day whose ES_MBO output already exists.
 
-Usage:  python3 es_front_month.py              (all days)
-        python3 es_front_month.py 20260910     (selected days)
+Usage:  python3 select_front_month.py              (all days)
+        python3 select_front_month.py 20260910     (selected days)
 """
 
 import os
@@ -25,7 +25,7 @@ import numpy as np
 import zstandard
 import databento_dbn as dbn
 
-from split_es_cl_mbo import read_header, read_exact, MBO_SIZE, CHUNK_RECORDS
+from split_multi_contract_mbo import read_header, read_exact, MBO_SIZE, CHUNK_RECORDS
 
 BASE_DIR = r'/Volumes/T9/Market_making'
 IN_DIR = os.path.join(BASE_DIR, 'ES_FUT_MBO')
